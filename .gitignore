@@ -1,0 +1,11 @@
+*.onnx
+__pycache__/
+venv/
+.env
+*.jpg
+*.png
+*.jpeg
+!assets/*.png
+!assets/*.jpg
+/inswapper_128.onnx
+/GFPGANv1.4.onnx

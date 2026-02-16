@@ -1,0 +1,9 @@
+flask
+flask-cors
+insightface
+onnxruntime-gpu
+opencv-python
+numpy
+pillow
+requests
+tqdm

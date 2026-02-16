@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Face Swap | Ultra Premium</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="app-wrapper">
+        <div class="container">
+            <h1>AI Powered Face Swap</h1>
+            <p class="subtitle">Next-gen high fidelity face replacement with AI restoration</p>
+
+            <div class="upload-grid">
+                <!-- Source -->
+                <div class="upload-card" id="card-source" onclick="document.getElementById('input-source').click()">
+                    <input type="file" id="input-source" accept="image/*" hidden
+                        onchange="handlePreview(this, 'preview-source', 'card-source')">
+                    <div id="source-placeholder" style="text-align: center;">
+                        <i class="fa-solid fa-wand-sparkles"></i>
+                        <p><b>Photo A (Face to Copy)</b></p>
+                        <p style="color: #64748b; font-size: 0.8rem; margin-top: 5px;">Drag & Drop or Click</p>
+                    </div>
+                    <img id="preview-source" style="display: none;">
+                    <div class="preview-overlay">
+                        <span style="font-weight: 600;">Click to change</span>
+                    </div>
+                </div>
+
+                <!-- Target -->
+                <div class="upload-card" id="card-target" onclick="document.getElementById('input-target').click()">
+                    <input type="file" id="input-target" accept="image/*" hidden
+                        onchange="handlePreview(this, 'preview-target', 'card-target')">
+                    <div id="target-placeholder" style="text-align: center;">
+                        <i class="fa-solid fa-user-tie"></i>
+                        <p><b>Photo B (Target Image)</b></p>
+                        <p style="color: #64748b; font-size: 0.8rem; margin-top: 5px;">Drag & Drop or Click</p>
+                    </div>
+                    <img id="preview-target" style="display: none;">
+                    <div class="preview-overlay">
+                        <span style="font-weight: 600;">Click to change</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="btn-container">
+                <button id="btn-swap" class="btn-swap" onclick="processSwap()" disabled>
+                    <i class="fa-solid fa-bolt-lightning"></i> Generate Result
+                </button>
+            </div>
+
+            <div id="loading" class="loading-orbit">
+                <div class="orbit"></div>
+                <div class="orbit"></div>
+                <p
+                    style="position: absolute; top: 120%; left: 50%; transform: translateX(-50%); width: 200px; text-align: center; color: var(--primary);">
+                    Restoring Details...
+                </p>
+            </div>
+
+            <!-- Comparison Result -->
+            <div id="comparison" class="comparison-container">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                    <h2 style="font-weight: 800; font-size: 1.8rem;">Masterpiece Result</h2>
+                    <a id="btn-download" class="btn-swap"
+                        style="padding: 12px 30px; font-size: 0.9rem; text-decoration: none;">
+                        <i class="fa-solid fa-download"></i> Save Image
+                    </a>
+                </div>
+
+                <div class="comparison-slider" id="slider">
+                    <img id="target-raw" src="" alt="Before">
+                    <div class="after" id="after-layer">
+                        <img id="result-image" src="" alt="After">
+                    </div>
+                    <div class="slider-handle" id="handle">
+                        <i class="fa-solid fa-arrows-left-right"></i>
+                    </div>
+                </div>
+                <p style="text-align: center; margin-top: 20px; color: var(--text-dim);">
+                    <i class="fa-solid fa-circle-info"></i> Slide to compare before and after
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let sourceFile, targetFile;
+
+        function handlePreview(input, previewId, cardId) {
+            const file = input.files[0];
+            if (file) {
+                if (previewId === 'preview-source') sourceFile = file;
+                else targetFile = file;
+
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    const preview = document.getElementById(previewId);
+                    preview.src = e.target.result;
+                    preview.style.display = 'block';
+
+                    const card = document.getElementById(cardId);
+                    card.classList.add('has-file');
+
+                    const placeholder = card.querySelector('div[id$="-placeholder"]');
+                    placeholder.style.display = 'none';
+
+                    if (previewId === 'preview-target') {
+                        document.getElementById('target-raw').src = e.target.result;
+                    }
+                }
+                reader.readAsDataURL(file);
+                checkInputs();
+            }
+        }
+
+        function checkInputs() {
+            const btn = document.getElementById('btn-swap');
+            btn.disabled = !(sourceFile && targetFile);
+        }
+
+        async function processSwap() {
+            const btn = document.getElementById('btn-swap');
+            const loading = document.getElementById('loading');
+            const comparison = document.getElementById('comparison');
+            const resultImg = document.getElementById('result-image');
+            const downloadBtn = document.getElementById('btn-download');
+
+            btn.disabled = true;
+            loading.style.display = 'block';
+            comparison.style.display = 'none';
+
+            const formData = new FormData();
+            formData.append('source', sourceFile);
+            formData.append('target', targetFile);
+
+            try {
+                const response = await fetch('http://localhost:5000/swap', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const err = await response.json();
+                    throw new Error(err.error || 'Processing failed');
+                }
+
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+
+                resultImg.src = url;
+                downloadBtn.href = url;
+                downloadBtn.download = 'face_swap_premium.jpg';
+
+                comparison.style.display = 'block';
+                comparison.scrollIntoView({ behavior: 'smooth' });
+
+                // Initialize slider
+                initSlider();
+
+            } catch (err) {
+                alert('Error: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                loading.style.display = 'none';
+            }
+        }
+
+        function initSlider() {
+            const slider = document.getElementById('slider');
+            const after = document.getElementById('after-layer');
+            const handle = document.getElementById('handle');
+            const imgAfter = document.getElementById('result-image');
+            const imgBefore = document.getElementById('target-raw');
+
+            let isDragging = false;
+
+            function move(x) {
+                let rect = slider.getBoundingClientRect();
+                let position = ((x - rect.left) / rect.width) * 100;
+                if (position < 0) position = 0;
+                if (position > 100) position = 100;
+
+                after.style.width = position + '%';
+                handle.style.left = position + '%';
+            }
+
+            // Ensure images have same dimensions
+            const syncSize = () => {
+                const width = slider.offsetWidth;
+                imgAfter.style.width = width + 'px';
+                imgBefore.style.width = width + 'px';
+                // Force container to match image height if needed (though height: auto should handle it)
+            };
+
+            imgBefore.onload = syncSize;
+            imgAfter.onload = syncSize;
+
+            slider.addEventListener('mousedown', () => isDragging = true);
+            window.addEventListener('mouseup', () => isDragging = false);
+            window.addEventListener('mousemove', (e) => {
+                if (isDragging) move(e.clientX);
+            });
+
+            slider.addEventListener('touchstart', () => isDragging = true);
+            window.addEventListener('touchend', () => isDragging = false);
+            window.addEventListener('touchmove', (e) => {
+                if (isDragging) move(e.touches[0].clientX);
+            });
+
+            // Initial sync
+            syncSize();
+            window.addEventListener('resize', syncSize);
+        }
+    </script>
+</body>
+
+</html>
